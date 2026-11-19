@@ -1,0 +1,201 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <!-- Background Gradient (MPPI Deep Wine / Ruby) -->
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#780A26" />
+      <stop offset="50%" stop-color="#4A0516" />
+      <stop offset="100%" stop-color="#24030B" />
+    </linearGradient>
+
+    <!-- Radial Gold Glow behind Crown -->
+    <radialGradient id="centerGlow" cx="50%" cy="30%" r="50%">
+      <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35" />
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#24030B" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Gold Gradient for Crown & Borders -->
+    <linearGradient id="goldGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5B4" />
+      <stop offset="35%" stop-color="#FDE047" />
+      <stop offset="70%" stop-color="#EAB308" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+
+    <linearGradient id="goldHorizontal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B45309" />
+      <stop offset="50%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+
+    <!-- Badge Background Gradient -->
+    <linearGradient id="badgeBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B0513" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#5B081E" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#3B0513" stop-opacity="0.9" />
+    </linearGradient>
+
+    <!-- Card Background -->
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4A0516" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#2D030D" stop-opacity="0.9" />
+    </linearGradient>
+
+    <!-- Filter for Shadow -->
+    <filter id="dropShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.5" />
+    </filter>
+
+    <filter id="crownGlowFilter" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="1200" height="630" fill="url(#bgGradient)" />
+
+  <!-- Radial Glow Behind Crown -->
+  <circle cx="600" cy="200" r="450" fill="url(#centerGlow)" />
+
+  <!-- Subtle Geometric Award Grid Pattern -->
+  <g opacity="0.05" stroke="#FFFFFF" stroke-width="1">
+    <path d="M-100,0 L530,630 M-40,0 L590,630 M20,0 L650,630 M80,0 L710,630 M140,0 L770,630 M200,0 L830,630 M260,0 L890,630 M320,0 L950,630 M380,0 L1010,630 M440,0 L1070,630 M500,0 L1130,630 M560,0 L1190,630 M620,0 L1250,630 M680,0 L1310,630" />
+    <path d="M-100,630 L530,0 M-40,630 L590,0 M20,630 L650,0 M80,630 L710,0 M140,630 L770,0 M200,630 L830,0 M260,630 L890,0 M320,630 L950,0 M380,630 L1010,0 M440,630 L1070,0 M500,630 L1130,0 M560,630 L1190,0 M620,630 L1250,0 M680,630 L1310,0" />
+  </g>
+
+  <!-- Luxury Borders -->
+  <rect x="26" y="26" width="1148" height="578" fill="none" stroke="#EAB308" stroke-width="2" />
+  <rect x="34" y="34" width="1132" height="562" fill="none" stroke="#EAB308" stroke-width="1" stroke-opacity="0.5" />
+
+  <!-- Corner Ornamental Diamonds -->
+  <g fill="#EAB308">
+    <polygon points="34,28 40,34 34,40 28,34" />
+    <polygon points="1166,28 1172,34 1166,40 1160,34" />
+    <polygon points="34,590 40,596 34,602 28,596" />
+    <polygon points="1166,590 1172,596 1166,602 1160,596" />
+  </g>
+
+  <!-- Institutional Top Capsule with MPPI Logo / Coat of Arms -->
+  <g filter="url(#dropShadow)">
+    <rect x="460" y="48" width="280" height="52" rx="12" fill="#FFFFFF" stroke="#EAB308" stroke-width="1.5" />
+    <image href="/logo-mppi.png" x="475" y="55" width="250" height="38" preserveAspectRatio="xMidYMid meet" />
+  </g>
+
+  <!-- The Royal Crown ("a coroa") -->
+  <g transform="translate(600, 155)" filter="url(#dropShadow)">
+    <!-- Ambient Crown Glow Halo -->
+    <ellipse cx="0" cy="0" rx="60" ry="35" fill="#FEF08A" opacity="0.25" />
+
+    <!-- Crown Body -->
+    <path d="M-46,-12 
+             L-28,7 
+             L-16,-19 
+             L-7,0 
+             L0,-32 
+             L7,0 
+             L16,-19 
+             L28,7 
+             L46,-12 
+             L41,27 
+             C20,31 -20,31 -41,27 
+             Z" 
+          fill="url(#goldGradient)" 
+          stroke="#FFF8DB" 
+          stroke-width="1.5" 
+          stroke-linejoin="round" />
+
+    <!-- Crown Base Band -->
+    <path d="M-41,22 C-20,26 20,26 41,22 L40,32 C20,36 -20,36 -40,32 Z" 
+          fill="#854D0E" 
+          stroke="#FFF5B4" 
+          stroke-width="1.2" />
+
+    <!-- Crown Jewels on Headband -->
+    <circle cx="0" cy="29" r="3.5" fill="#DC2626" stroke="#FEF08A" stroke-width="0.8" />
+    <circle cx="-20" cy="28" r="2.5" fill="#FFFFFF" stroke="#FEF08A" stroke-width="0.8" />
+    <circle cx="20" cy="28" r="2.5" fill="#FFFFFF" stroke="#FEF08A" stroke-width="0.8" />
+
+    <!-- Center Peak Star / Diamond -->
+    <polygon points="0,-42 2.5,-34 9,-32 2.5,-30 0,-22 -2.5,-30 -9,-32 -2.5,-34" 
+             fill="#FFFFFF" 
+             stroke="#EAB308" 
+             stroke-width="0.8" />
+
+    <!-- Pearls on outer peaks -->
+    <circle cx="-46" cy="-13" r="3.5" fill="#FFFFFF" stroke="#D97706" stroke-width="1" />
+    <circle cx="-16" cy="-20" r="3.5" fill="#FFFFFF" stroke="#D97706" stroke-width="1" />
+    <circle cx="16" cy="-20" r="3.5" fill="#FFFFFF" stroke="#D97706" stroke-width="1" />
+    <circle cx="46" cy="-13" r="3.5" fill="#FFFFFF" stroke="#D97706" stroke-width="1" />
+  </g>
+
+  <!-- 10th Edition Commemorative Ribbon Badge -->
+  <g filter="url(#dropShadow)">
+    <rect x="330" y="212" width="540" height="34" rx="6" fill="url(#badgeBg)" stroke="#EAB308" stroke-width="1.5" />
+    <text x="600" y="234" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="700" fill="#FEF08A" letter-spacing="1.5">
+      ★ 10ª EDIÇÃO COMEMORATIVA • 10 ANOS DE BOAS PRÁTICAS ★
+    </text>
+  </g>
+
+  <!-- Main Title: PRÊMIO MELHORES PRÁTICAS -->
+  <text x="602" y="304" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="bold" fill="#150005" letter-spacing="1">
+    PRÊMIO MELHORES PRÁTICAS
+  </text>
+  <text x="600" y="302" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="44" font-weight="bold" fill="#FFFFFF" letter-spacing="1">
+    PRÊMIO MELHORES PRÁTICAS
+  </text>
+
+  <!-- Subtitle: MINISTÉRIO PÚBLICO DO ESTADO DO PIAUÍ -->
+  <text x="600" y="348" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-style="italic" fill="#FDE047" letter-spacing="0.5">
+    Ministério Público do Estado do Piauí
+  </text>
+
+  <!-- Ornamental Divider with Central Diamond -->
+  <g>
+    <line x1="360" y1="380" x2="570" y2="380" stroke="#EAB308" stroke-width="1" stroke-opacity="0.6" />
+    <polygon points="600,375 605,380 600,385 595,380" fill="#EAB308" />
+    <line x1="630" y1="380" x2="840" y2="380" stroke="#EAB308" stroke-width="1" stroke-opacity="0.6" />
+  </g>
+
+  <!-- Slogan / Transformative Motto -->
+  <text x="600" y="416" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="16" fill="#F3F4F6" letter-spacing="0.3">
+    Reconhecendo a inovação, o talento e a transformação social
+  </text>
+
+  <!-- 4 Category Badges -->
+  <g transform="translate(120, 460)">
+    <!-- Category 1 -->
+    <g transform="translate(0, 0)">
+      <rect x="0" y="0" width="225" height="34" rx="4" fill="url(#cardBg)" stroke="#EAB308" stroke-width="1" stroke-opacity="0.5" />
+      <text x="112" y="22" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FEF08A">
+        Projetos Finalísticos
+      </text>
+    </g>
+    <!-- Category 2 -->
+    <g transform="translate(245, 0)">
+      <rect x="0" y="0" width="225" height="34" rx="4" fill="url(#cardBg)" stroke="#EAB308" stroke-width="1" stroke-opacity="0.5" />
+      <text x="112" y="22" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FEF08A">
+        Projetos Estruturantes
+      </text>
+    </g>
+    <!-- Category 3 -->
+    <g transform="translate(490, 0)">
+      <rect x="0" y="0" width="225" height="34" rx="4" fill="url(#cardBg)" stroke="#EAB308" stroke-width="1" stroke-opacity="0.5" />
+      <text x="112" y="22" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FEF08A">
+        Práticas Finalísticas
+      </text>
+    </g>
+    <!-- Category 4 -->
+    <g transform="translate(735, 0)">
+      <rect x="0" y="0" width="225" height="34" rx="4" fill="url(#cardBg)" stroke="#EAB308" stroke-width="1" stroke-opacity="0.5" />
+      <text x="112" y="22" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#FEF08A">
+        Práticas Estruturantes
+      </text>
+    </g>
+  </g>
+
+  <!-- Bottom Details -->
+  <text x="600" y="538" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="12.5" fill="#D1D5DB" letter-spacing="0.5">
+    Votação Popular &amp; Julgamento Técnico  •  Edital nº 88/2026
+  </text>
+</svg>
