@@ -1,11 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-const TEMP_PASSWORD = 'Mppi#2026!';
+import { corsHeaders, generateTempPassword, jsonResponse, requireAdmin } from '../_shared/auth.ts';
 
 type ResetBody = {
   email?: string;
@@ -17,41 +11,20 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') {
+    return jsonResponse({ success: false, error: 'method_not_allowed' }, 405);
+  }
+
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    // Apenas administradores autenticados podem resetar senhas
+    const denied = await requireAdmin(req);
+    if (denied) return denied;
 
-    // Client com token do usuário para validar permissões
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: req.headers.get('Authorization') || '' } },
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    const adminClient = createClient(supabaseUrl, supabaseServiceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    // Verificar se quem chama é admin
-    const { data: userInfo } = await userClient.auth.getUser();
-    const authUserId = userInfo.user?.id;
-    if (!authUserId) {
-      return new Response(JSON.stringify({ success: false, error: 'not_authenticated' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    const { data: profileData, error: profErr } = await userClient
-      .from('profiles')
-      .select('id')
-      .eq('auth_user_id', authUserId)
-      .maybeSingle();
-    if (profErr || !profileData?.id) {
-      return new Response(JSON.stringify({ success: false, error: 'profile_not_found' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    const { data: isAdmin } = await userClient.rpc('has_role_text' as any, { _user_id: profileData.id, _role_text: 'admin' });
-    if (!isAdmin) {
-      return new Response(JSON.stringify({ success: false, error: 'forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
+    const adminClient = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    );
 
     // Ler payload
     const body = (await req.json().catch(() => ({}))) as ResetBody;
@@ -107,7 +80,8 @@ Deno.serve(async (req) => {
     }
 
     // Atualizar senha no Auth
-    const { error: updErr } = await adminClient.auth.admin.updateUserById(targetUserId, { password: TEMP_PASSWORD });
+    const tempPassword = generateTempPassword();
+    const { error: updErr } = await adminClient.auth.admin.updateUserById(targetUserId, { password: tempPassword });
     if (updErr) {
       return new Response(JSON.stringify({ success: false, error: updErr.message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -117,7 +91,7 @@ Deno.serve(async (req) => {
       await adminClient.rpc('update_profile_password_flag' as any, { _profile_id: targetProfileId, _must_change: true });
     }
 
-    return new Response(JSON.stringify({ success: true, tempPassword: TEMP_PASSWORD }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ success: true, tempPassword }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error: any) {
     return new Response(JSON.stringify({ success: false, error: error?.message || 'unknown_error' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }

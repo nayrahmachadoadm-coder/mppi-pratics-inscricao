@@ -1,7 +1,9 @@
 project_id = "ljbxctmywdpsfmjvmlmh"
 
+# Todas as Edge Functions exigem JWT válido no gateway; a autorização por papel
+# (admin) é verificada dentro de cada função (ver functions/_shared/auth.ts).
 [functions.setup-admin]
-verify_jwt = false
+verify_jwt = true
 
 [functions.setup-jurados]
-verify_jwt = false
+verify_jwt = true

@@ -1,9 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders, generateTempPassword, jsonResponse, requireAdmin } from '../_shared/auth.ts';
 
 type Juror = {
   fullName: string;
@@ -12,9 +8,6 @@ type Juror = {
   seatLabel?: string | null;
 };
 
-const TEMP_PASSWORD = 'Mppi#2026!';
-
-const jurors: Juror[] = [];
 
 function sanitizeUsernameFromEmail(email: string): string {
   const local = email.split('@')[0].toLowerCase();
@@ -83,7 +76,15 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') {
+    return jsonResponse({ success: false, error: 'method_not_allowed' }, 405);
+  }
+
   try {
+    // Apenas administradores autenticados podem cadastrar jurados
+    const denied = await requireAdmin(req);
+    if (denied) return denied;
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
@@ -93,7 +94,18 @@ Deno.serve(async (req) => {
 
     // Aceitar jurados via body ou usar lista padrão
     const body = await req.json().catch(() => ({}));
-    const jurorsToProcess = body.jurors || jurors;
+    const jurorsToProcess: Juror[] = Array.isArray(body.jurors) ? body.jurors : [];
+    if (jurorsToProcess.length === 0) {
+      return jsonResponse({ success: false, error: 'missing_jurors' }, 400);
+    }
+    if (jurorsToProcess.length > 50) {
+      return jsonResponse({ success: false, error: 'too_many_jurors' }, 400);
+    }
+    for (const j of jurorsToProcess) {
+      if (typeof j?.email !== 'string' || typeof j?.fullName !== 'string' || !j.email.includes('@') || !j.fullName.trim()) {
+        return jsonResponse({ success: false, error: 'invalid_juror' }, 400);
+      }
+    }
 
     const results: any[] = [];
 
@@ -102,6 +114,7 @@ Deno.serve(async (req) => {
 
       let userId = '';
       let createdAuth = false;
+      const tempPassword = generateTempPassword();
 
       // Tentar achar pelo email no profiles (mais rápido e sem limite de paginação do Auth)
       const { data: profileByEmail } = await supabaseAdmin
@@ -119,7 +132,7 @@ Deno.serve(async (req) => {
         try {
           const res = await supabaseAdmin.auth.admin.createUser({
             email: j.email,
-            password: TEMP_PASSWORD,
+            password: tempPassword,
             email_confirm: true,
             user_metadata: { full_name: j.fullName, role: 'jurado' },
           });
@@ -170,21 +183,15 @@ Deno.serve(async (req) => {
         fullName: j.fullName,
         username,
         createdAuth,
-        tempPassword: createdAuth ? TEMP_PASSWORD : undefined,
+        tempPassword: createdAuth ? tempPassword : undefined,
         createdProfile: profRes.createdProfile,
       });
     }
 
-    return new Response(
-      JSON.stringify({ success: true, results }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    return jsonResponse({ success: true, results });
 
   } catch (error: any) {
-    console.error('❌ Erro ao cadastrar jurados:', error);
-    return new Response(
-      JSON.stringify({ success: false, error: error.message || 'Erro desconhecido' }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
-    );
+    console.error('❌ Erro ao cadastrar jurados:', error?.message || error);
+    return jsonResponse({ success: false, error: error?.message || 'Erro desconhecido' }, 500);
   }
 });

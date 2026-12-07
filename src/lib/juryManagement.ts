@@ -85,7 +85,7 @@ export async function addJuryMember(
   createdBy: string,
   seatCode: string,
   seatLabel: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; tempPassword?: string }> {
   const normalizedEmail = email.toLowerCase().trim();
   const normalizedName = name.trim().toUpperCase();
 
@@ -123,7 +123,9 @@ export async function addJuryMember(
       return { success: false, error: data?.error || 'Erro ao cadastrar jurado' };
     }
 
-    return { success: true };
+    // A senha temporária é gerada no servidor e só volta quando a conta é criada agora
+    const tempPassword: string | undefined = data?.results?.[0]?.tempPassword;
+    return { success: true, tempPassword };
   } catch (error: any) {
     console.error('Erro ao cadastrar jurado:', error);
     return { success: false, error: error.message || 'Erro ao cadastrar jurado' };
@@ -164,7 +166,7 @@ export async function removeJuryMember(username: string): Promise<{ success: boo
 }
 
 // Função para resetar senha de um jurado (força troca de senha)
-export async function resetJuryPassword(username: string): Promise<{ success: boolean; error?: string }> {
+export async function resetJuryPassword(username: string): Promise<{ success: boolean; error?: string; tempPassword?: string }> {
   try {
     const { data, error } = await supabase.functions.invoke('reset-jurado-password', {
       body: { username }
@@ -176,7 +178,7 @@ export async function resetJuryPassword(username: string): Promise<{ success: bo
     if (!data?.success) {
       return { success: false, error: data?.error || 'Falha ao resetar senha' };
     }
-    return { success: true };
+    return { success: true, tempPassword: data?.tempPassword };
   } catch (error: any) {
     console.error('Erro ao resetar senha:', error);
     return { success: false, error: error.message || 'Erro ao resetar senha' };

@@ -39,6 +39,7 @@ const JuryManagement = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [progressMap, setProgressMap] = useState<Record<string, number>>({});
+  const [tempCredential, setTempCredential] = useState<{ login: string; password: string; context: 'cadastro' | 'reset' } | null>(null);
   const [newJury, setNewJury] = useState({
     username: '',
     name: '',
@@ -171,14 +172,19 @@ const JuryManagement = () => {
       );
 
       if (result.success) {
+        const login = newJury.username;
         setNewJury({ username: '', name: '', seatCode: '', seatLabel: '' });
         setIsAddDialogOpen(false);
         await loadJuryMembers();
-        
-        toast({
-          title: "Jurado cadastrado com sucesso!",
-          description: "O jurado foi cadastrado com a senha temporária Mppi#2026!",
-        });
+
+        if (result.tempPassword) {
+          setTempCredential({ login, password: result.tempPassword, context: 'cadastro' });
+        } else {
+          toast({
+            title: "Jurado cadastrado com sucesso!",
+            description: "Esta conta já existia: a senha atual foi mantida. Use \"Resetar senha\" se o jurado precisar de uma nova.",
+          });
+        }
       } else {
         toast({
           title: "Erro ao cadastrar jurado",
@@ -204,10 +210,11 @@ const JuryManagement = () => {
       
       if (result.success) {
         await loadJuryMembers();
-        toast({
-          title: "Senha resetada",
-          description: "O jurado deverá usar a senha temporária Mppi#2026! e será solicitado a alterá-la no primeiro login",
-        });
+        if (result.tempPassword) {
+          setTempCredential({ login: username, password: result.tempPassword, context: 'reset' });
+        } else {
+          toast({ title: "Senha resetada", description: "O jurado será solicitado a alterá-la no próximo login." });
+        }
       } else {
         toast({
           title: "Erro",
@@ -278,7 +285,7 @@ const JuryManagement = () => {
                 <DialogHeader>
                   <DialogTitle>Cadastrar Novo Jurado</DialogTitle>
                   <DialogDescription>
-                    Informe o e-mail do jurado e dados da vaga. A senha temporária será Mppi#2026!
+                    Informe o e-mail do jurado e dados da vaga. Uma senha temporária aleatória será gerada e exibida após o cadastro.
                   </DialogDescription>
                 </DialogHeader>
                 
@@ -423,6 +430,49 @@ const JuryManagement = () => {
           </div>
         )}
       </CardContent>
+
+      <Dialog open={!!tempCredential} onOpenChange={(open) => { if (!open) setTempCredential(null); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {tempCredential?.context === 'reset' ? 'Senha resetada' : 'Jurado cadastrado'}
+            </DialogTitle>
+            <DialogDescription>
+              Repasse a senha temporária ao jurado por um canal seguro. Ela não será exibida novamente,
+              e o jurado deverá trocá-la no primeiro acesso.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="text-gray-600">Login: </span>
+              <span className="font-medium break-all">{tempCredential?.login}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 rounded bg-muted px-2 py-1 font-mono text-base break-all">
+                {tempCredential?.password}
+              </code>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(tempCredential?.password || '');
+                    toast({ title: 'Senha copiada' });
+                  } catch {
+                    toast({ title: 'Não foi possível copiar', description: 'Selecione e copie manualmente.', variant: 'destructive' });
+                  }
+                }}
+              >
+                Copiar
+              </Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setTempCredential(null)}>Concluir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 };
