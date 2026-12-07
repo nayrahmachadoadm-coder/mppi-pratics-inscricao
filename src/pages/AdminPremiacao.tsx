@@ -23,6 +23,63 @@ const podio = [
   { label: '3º lugar', numeral: 'text-amber-700', size: 'clamp(4.5rem, 12.5vh, 9.5rem)', row: 'bg-white border-l-[10px] border-l-amber-700' },
 ];
 
+// Estalo de "lança-confetes" sintetizado com Web Audio (sem arquivo de áudio).
+// Cada estalo = rajada curta de ruído (o "pá") + um baque grave rápido, com
+// posição no estéreo para acompanhar o canhão de cada lado da tela.
+function playEstalo() {
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    const ctx = new AudioCtx();
+    const master = ctx.createGain();
+    master.gain.value = 0.9;
+    master.connect(ctx.destination);
+
+    const estalo = (when: number, pan: number) => {
+      const t = ctx.currentTime + when;
+      const out = ctx.createStereoPanner();
+      out.pan.value = pan;
+      out.connect(master);
+
+      // Ruído com decaimento rápido
+      const dur = 0.35;
+      const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-(i / ctx.sampleRate) * 28);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 700;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(1, t);
+      noise.connect(hp).connect(noiseGain).connect(out);
+      noise.start(t);
+
+      // Baque grave
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(180, t);
+      osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      const oscGain = ctx.createGain();
+      oscGain.gain.setValueAtTime(0.0001, t);
+      oscGain.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
+      oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      osc.connect(oscGain).connect(out);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    };
+
+    estalo(0, -0.6);
+    estalo(0.06, 0.6);
+    window.setTimeout(() => ctx.close().catch(() => undefined), 1500);
+  } catch {
+    /* sem áudio disponível: segue só com os confetes */
+  }
+}
+
 const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '—');
 
 const AdminPremiacao = () => {
@@ -91,6 +148,28 @@ const AdminPremiacao = () => {
         });
       }
     };
+    const cannon = (x: number, y: number, angle: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        const a = angle + (Math.random() - 0.5) * 0.6;
+        const speed = 14 + Math.random() * 9;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed,
+          g: 0.22 + Math.random() * 0.1,
+          size: 5 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          shape: shapes[Math.floor(Math.random() * shapes.length)],
+          rotation: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.25,
+          life: 220 + Math.random() * 80,
+        });
+      }
+    };
+    // Disparo dos dois cantos inferiores em direção ao centro da tela
+    cannon(0, window.innerHeight, -Math.PI / 3, 160);
+    cannon(window.innerWidth, window.innerHeight, (-2 * Math.PI) / 3, 160);
     burst(window.innerWidth * 0.25, window.innerHeight * 0.2, 80);
     burst(window.innerWidth * 0.5, window.innerHeight * 0.15, 120);
     burst(window.innerWidth * 0.75, window.innerHeight * 0.2, 80);
@@ -196,10 +275,12 @@ const AdminPremiacao = () => {
 
   const toggleResultado = () => {
     if (loading || top3.length === 0) return;
-    setShowResultado((v) => {
-      if (!v) triggerConfetti();
-      return !v;
-    });
+    const revelando = !showResultado;
+    setShowResultado(revelando);
+    if (revelando) {
+      playEstalo();
+      triggerConfetti();
+    }
   };
 
   const linhas = showResultado ? top3 : finalistasAlpha;
