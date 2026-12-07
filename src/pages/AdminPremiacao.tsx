@@ -121,7 +121,9 @@ const AdminPremiacao = () => {
     canvas.style.top = '0';
     canvas.style.pointerEvents = 'none';
     canvas.style.zIndex = '9999';
-    document.body.appendChild(canvas);
+    // Em tela cheia, o navegador só exibe o elemento ampliado e o que está dentro dele;
+    // por isso o canvas precisa ser inserido ali, e não no <body>.
+    (document.fullscreenElement ?? document.body).appendChild(canvas);
     const colors = ['#e11d48', '#0ea5e9', '#10b981', '#f59e0b', '#6366f1', '#14b8a6'];
     const shapes = ['rect', 'circle', 'triangle'];
     const particles: Array<{
