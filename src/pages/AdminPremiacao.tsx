@@ -292,16 +292,19 @@ const AdminPremiacao = () => {
       {/* Faixa institucional + seleção de categoria */}
       <header className="bg-[#760A25] text-white">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-[3vw] py-3">
-          <div className="flex items-center gap-3 mr-auto">
-            <img
-              src="/logo-mppi.png"
-              alt="MPPI"
-              className="h-10 w-auto object-contain"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/favicon.ico';
-              }}
-            />
-            <div className="leading-tight">
+          <div className="flex items-center gap-4 mr-auto">
+            {/* A logo oficial (vermelho, preto e cinza) some sobre o vinho: exibida sobre plaqueta branca, sem alterar as cores */}
+            <div className="bg-white px-3 py-2 rounded-sm shadow-sm ring-1 ring-black/10">
+              <img
+                src="/logo-mppi.png"
+                alt="Ministério Público do Estado do Piauí"
+                className="h-9 w-auto object-contain block"
+                onError={(e) => {
+                  (e.target as HTMLImageElement).src = '/favicon.ico';
+                }}
+              />
+            </div>
+            <div className="leading-tight border-l border-white/30 pl-4">
               <div className="text-lg font-bold tracking-wide">Prêmio Melhores Práticas · 10ª Edição</div>
               <div className="text-sm text-white/75">Cerimônia de Premiação</div>
             </div>
