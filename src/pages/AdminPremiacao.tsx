@@ -1,39 +1,50 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CategoriaRankingItem, getRelatorioCategoria, getTop3ByCategoriaSql } from '@/lib/evaluationService';
-import { Medal, Crown } from 'lucide-react';
-import { useCallback } from 'react';
+import { CategoriaRankingItem, getRelatorioCategoria } from '@/lib/evaluationService';
+import { Eye, EyeOff, Maximize, Minimize } from 'lucide-react';
 
 type CategoriaKey = 'finalistica-projeto' | 'estruturante-projeto' | 'finalistica-pratica' | 'estruturante-pratica';
 
-const categorias: { key: CategoriaKey; lines: [string, string] }[] = [
-  { key: 'finalistica-projeto', lines: ['Projetos', 'Finalísticos'] },
-  { key: 'estruturante-projeto', lines: ['Projetos', 'Estruturantes'] },
-  { key: 'finalistica-pratica', lines: ['Práticas', 'Finalísticas'] },
-  { key: 'estruturante-pratica', lines: ['Práticas', 'Estruturantes'] },
+const categorias: { key: CategoriaKey; label: string }[] = [
+  { key: 'finalistica-projeto', label: 'Projetos Finalísticos' },
+  { key: 'estruturante-projeto', label: 'Projetos Estruturantes' },
+  { key: 'finalistica-pratica', label: 'Práticas Finalísticas' },
+  { key: 'estruturante-pratica', label: 'Práticas Estruturantes' },
 ];
 
-const labelPorArea: Record<CategoriaKey, string> = {
-  'finalistica-projeto': 'Projetos Finalísticos',
-  'estruturante-projeto': 'Projetos Estruturantes',
-  'finalistica-pratica': 'Práticas Finalísticas',
-  'estruturante-pratica': 'Práticas Estruturantes',
-};
+const labelPorArea: Record<CategoriaKey, string> = Object.fromEntries(
+  categorias.map((c) => [c.key, c.label]),
+) as Record<CategoriaKey, string>;
+
+// Estilo de cada colocação no pódio (algarismo grande ao lado do premiado)
+const podio = [
+  { label: '1º lugar', numeral: 'text-[#760A25]', size: 'clamp(5.5rem, 16vh, 12rem)', row: 'bg-amber-50 border-l-[10px] border-l-amber-500' },
+  { label: '2º lugar', numeral: 'text-slate-500', size: 'clamp(4.5rem, 12.5vh, 9.5rem)', row: 'bg-white border-l-[10px] border-l-slate-400' },
+  { label: '3º lugar', numeral: 'text-amber-700', size: 'clamp(4.5rem, 12.5vh, 9.5rem)', row: 'bg-white border-l-[10px] border-l-amber-700' },
+];
+
+const fmt = (n: number) => (Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '—');
 
 const AdminPremiacao = () => {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [selectedArea, setSelectedArea] = useState<CategoriaKey | null>(null);
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
-  const [finalistas, setFinalistas] = useState<CategoriaRankingItem[]>([]);
   const [ranking, setRanking] = useState<CategoriaRankingItem[]>([]);
   const [showResultado, setShowResultado] = useState<boolean>(false);
-  const winnerId = showResultado && ranking.length > 0 ? ranking[0]?.inscricao?.id : undefined;
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
-  const sortedFinalistasAlpha = useMemo(() => {
-    return [...finalistas].sort((a, b) => (a.inscricao.titulo_iniciativa || '').localeCompare(b.inscricao.titulo_iniciativa || '', 'pt-BR', { sensitivity: 'base' }));
-  }, [finalistas]);
+  // Ranking oficial já vem ordenado pelo serviço (regra do edital); só os 3 primeiros importam aqui
+  const top3 = useMemo(() => ranking.slice(0, 3), [ranking]);
+
+  // Antes da revelação, os finalistas aparecem em ordem alfabética para não antecipar o resultado
+  const finalistasAlpha = useMemo(
+    () =>
+      [...top3].sort((a, b) =>
+        (a.inscricao.titulo_iniciativa || '').localeCompare(b.inscricao.titulo_iniciativa || '', 'pt-BR', { sensitivity: 'base' }),
+      ),
+    [top3],
+  );
 
   const triggerConfetti = useCallback(() => {
     const canvas = document.createElement('canvas');
@@ -56,7 +67,10 @@ const AdminPremiacao = () => {
     document.body.appendChild(canvas);
     const colors = ['#e11d48', '#0ea5e9', '#10b981', '#f59e0b', '#6366f1', '#14b8a6'];
     const shapes = ['rect', 'circle', 'triangle'];
-    const particles: Array<any> = [];
+    const particles: Array<{
+      x: number; y: number; vx: number; vy: number; g: number; size: number;
+      color: string; shape: string; rotation: number; vr: number; life: number;
+    }> = [];
     const burst = (x: number, y: number, count: number) => {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
@@ -152,17 +166,11 @@ const AdminPremiacao = () => {
         setLoading(true);
         setError('');
         setShowResultado(false);
-        // Agora utilizamos sempre o getRelatorioCategoria que possui a nova lógica de pontuação (80/20)
         const rel = await getRelatorioCategoria(selectedArea);
-        const list = (rel.data || []);
-        const top3 = list.slice(0, 3);
-        setFinalistas(top3);
-        // Ranking completo pela regra do regulamento (ordenado pelo serviço)
-        const rel2 = await getRelatorioCategoria(selectedArea);
-        setRanking(rel2.success ? (rel2.data || []) : []);
-      } catch (e: any) {
-        setError(e?.message || 'Erro ao carregar a categoria.');
-        setFinalistas([]);
+        if (!rel.success) throw new Error(rel.error || 'Erro ao carregar a categoria.');
+        setRanking(rel.data || []);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Erro ao carregar a categoria.');
         setRanking([]);
       } finally {
         setLoading(false);
@@ -171,260 +179,212 @@ const AdminPremiacao = () => {
     loadCategoria();
   }, [selectedArea]);
 
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await containerRef.current?.requestFullscreen();
+    } catch {
+      /* navegador sem suporte: usar F11 */
+    }
+  };
+
+  const toggleResultado = () => {
+    if (loading || top3.length === 0) return;
+    setShowResultado((v) => {
+      if (!v) triggerConfetti();
+      return !v;
+    });
+  };
+
+  const linhas = showResultado ? top3 : finalistasAlpha;
+
   return (
-    <div className="bg-slate-50 min-h-screen pb-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="min-h-[72vh]">
-          <main className="w-full pt-5">
-            {error && (
-              <div className="mb-4">
-                <Alert variant="destructive" className="rounded-none border-red-300">
-                  <AlertDescription className="text-sm font-medium">{error}</AlertDescription>
-                </Alert>
-              </div>
-            )}
+    <div ref={containerRef} className="min-h-screen bg-white flex flex-col text-slate-900">
+      {/* Faixa institucional + seleção de categoria */}
+      <header className="bg-[#760A25] text-white">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-[3vw] py-3">
+          <div className="flex items-center gap-3 mr-auto">
+            <img
+              src="/logo-mppi.png"
+              alt="MPPI"
+              className="h-10 w-auto object-contain"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/favicon.ico';
+              }}
+            />
+            <div className="leading-tight">
+              <div className="text-lg font-bold tracking-wide">Prêmio Melhores Práticas · 10ª Edição</div>
+              <div className="text-sm text-white/75">Cerimônia de Premiação</div>
+            </div>
+          </div>
 
-            <Card className="shadow-xs border border-black/20 rounded-none overflow-hidden bg-white">
-              <CardHeader className="bg-[#760A25] text-white py-4 px-5 rounded-none border-b border-black/20">
-                <div className="flex items-center gap-3">
-                  <img
-                    src="/logo-mppi.png"
-                    alt="MPPI"
-                    className="h-8 w-auto object-contain bg-white/10 p-1 border border-white/20"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/favicon.ico';
-                    }}
-                  />
-                  <div>
-                    <CardTitle className="text-base sm:text-lg font-bold tracking-wide text-white">
-                      Cerimônia de Premiação — 10ª Edição
-                    </CardTitle>
-                    <p className="text-xs text-white/80">
-                      Prêmio Melhores Práticas do Ministério Público do Estado do Piauí (Edital nº 88/2026)
-                    </p>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-4 pb-5 px-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  {categorias.map(({ key, lines }) => (
-                    <Button
-                      key={key}
-                      variant="default"
-                      className={`group relative flex flex-col items-center justify-center h-28 px-4 py-3 text-center transition-all duration-150 border-2 rounded-none ${
-                        selectedArea === key
-                          ? 'bg-[#760A25] text-white border-[#760A25] shadow-xs'
-                          : 'bg-white text-slate-900 border-black/15 hover:border-[#760A25] hover:bg-[#760A25]/5 hover:text-[#760A25] shadow-2xs'
-                      }`}
-                      disabled={loading}
-                      onClick={() => setSelectedArea(key)}
-                    >
-                      <span
-                        className={`font-bold leading-snug whitespace-normal break-words text-base sm:text-lg ${
-                          selectedArea === key ? 'text-white' : 'text-slate-900 group-hover:text-[#760A25]'
-                        }`}
-                      >
-                        {lines[0]}
-                        <br />
-                        {lines[1]}
-                      </span>
-                      <span
-                        className={`mt-2 text-xs font-semibold uppercase tracking-wider ${
-                          selectedArea === key ? 'text-amber-300' : 'text-slate-500 group-hover:text-[#760A25]'
-                        }`}
-                      >
-                        {selectedArea === key ? '● Categoria Selecionada' : 'Selecionar'}
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+          <nav className="flex flex-wrap gap-1" aria-label="Categorias">
+            {categorias.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                disabled={loading}
+                onClick={() => setSelectedArea(key)}
+                aria-pressed={selectedArea === key}
+                className={`px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                  selectedArea === key ? 'bg-white text-[#760A25]' : 'text-white/80 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
 
-            {selectedArea && (
-              <section className="mt-5">
-                <Card className="shadow-xs border border-black/20 rounded-none bg-white">
-                  <CardHeader className="border-b border-black/15 bg-slate-50 rounded-none py-3.5 px-5 flex flex-row items-center justify-between">
-                    <CardTitle className="text-base sm:text-lg font-bold text-slate-900">
-                      Finalistas — {labelPorArea[selectedArea]}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-6 pb-6 px-5">
-                    {loading ? (
-                      <div className="py-10 text-center text-base font-medium text-slate-600">Carregando...</div>
-                    ) : finalistas.length === 0 ? (
-                      <div className="py-10 text-center text-base font-medium text-slate-600">
-                        Nenhum finalista disponível.
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
-                        {sortedFinalistasAlpha.map((it) => {
-                          const isWinner = winnerId === it.inscricao.id;
-                          return (
-                            <div
-                              key={it.inscricao.id}
-                              className={`relative rounded-none border p-4 sm:p-5 transition-all duration-200 ${
-                                isWinner
-                                  ? 'bg-gradient-to-br from-amber-50 via-yellow-50/60 to-amber-100/40 border-2 border-amber-500 shadow-sm'
-                                  : 'bg-white border-black/15 shadow-2xs hover:border-black/30'
-                              }`}
-                            >
-                              {isWinner && (
-                                <div className="absolute -top-7 left-1/2 -translate-x-1/2 bg-white border-2 border-amber-500 rounded-none px-3 py-1 shadow-md pointer-events-none z-10 flex items-center gap-1.5">
-                                  <Crown className="w-5 h-5 text-amber-600 fill-amber-400" />
-                                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">1º Lugar Oficial</span>
-                                </div>
-                              )}
-                              <div className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                                {it.inscricao.titulo_iniciativa}
-                              </div>
-                              <div className="mt-2.5 text-sm sm:text-base text-slate-800">
-                                <span className="font-bold text-slate-900">Proponente:</span>{' '}
-                                {it.inscricao.nome_completo}
-                              </div>
-                              <div className="mt-1 text-xs sm:text-sm text-slate-600 font-medium">
-                                <span className="font-bold text-slate-700">Lotação:</span> {it.inscricao.lotacao}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    <div className="mt-6 flex justify-end">
-                      <Button
-                        size="default"
-                        variant={showResultado ? 'outline' : 'default'}
-                        className={`text-sm sm:text-base font-bold px-6 py-2.5 h-auto rounded-none shadow-2xs ${
-                          showResultado
-                            ? 'border-black/30 text-slate-800 hover:bg-slate-100'
-                            : 'bg-[#760A25] hover:bg-[#5c081d] text-white border border-[#760A25]'
-                        }`}
-                        disabled={loading || ranking.length === 0}
-                        onClick={() => {
-                          setShowResultado((v) => {
-                            const next = !v;
-                            if (!v && ranking.length > 0) triggerConfetti();
-                            return next;
-                          });
-                        }}
-                      >
-                        {showResultado ? 'Ocultar Resultado' : 'Exibir Resultado Oficial'}
-                      </Button>
-                    </div>
-
-                    {showResultado && ranking.length > 0 && (
-                      <div className="mt-5 rounded-none border border-black/20 overflow-hidden shadow-xs bg-white">
-                        <div className="grid grid-cols-12 items-center bg-[#760A25] px-4 py-3 text-xs sm:text-sm font-bold uppercase tracking-wider text-white border-b border-black/20">
-                          <div className="col-span-1">Pos.</div>
-                          <div className="col-span-5">Iniciativa / Proponente</div>
-                          <div className="col-span-2 text-right">Nota Téc. (80%)</div>
-                          <div className="col-span-2 text-right">Nota Pop. (20%)</div>
-                          <div className="col-span-2 text-right">Pontuação Final</div>
-                        </div>
-                        <div className="divide-y divide-black/10">
-                          {ranking.map((it, idx) => {
-                            const isTop1 = idx === 0;
-                            const isTop3 = idx < 3;
-                            return (
-                              <div
-                                key={it.inscricao.id}
-                                className={`grid grid-cols-12 items-center px-4 py-3.5 transition-colors ${
-                                  isTop1
-                                    ? 'bg-amber-50/90 border-l-4 border-l-amber-600'
-                                    : isTop3
-                                    ? 'bg-slate-50/60 border-l-4 border-l-[#760A25]/70'
-                                    : 'bg-white hover:bg-slate-50/60'
-                                }`}
-                              >
-                                <div className="col-span-1 flex items-center gap-2">
-                                  <span
-                                    className={`text-base sm:text-lg font-extrabold tabular-nums ${
-                                      isTop1
-                                        ? 'text-amber-800'
-                                        : isTop3
-                                        ? 'text-slate-900'
-                                        : 'text-slate-600'
-                                    }`}
-                                  >
-                                    {String(idx + 1).padStart(2, '0')}º
-                                  </span>
-                                  {idx === 0 ? (
-                                    <Medal className="w-5 h-5 text-amber-600 shrink-0" />
-                                  ) : idx === 1 ? (
-                                    <Medal className="w-5 h-5 text-slate-400 shrink-0" />
-                                  ) : idx === 2 ? (
-                                    <Medal className="w-5 h-5 text-amber-700 shrink-0" />
-                                  ) : null}
-                                </div>
-
-                                <div className="col-span-5 pr-3">
-                                  <div
-                                    className={`text-sm sm:text-base font-bold leading-snug ${
-                                      isTop3 ? 'text-slate-950' : 'text-slate-800'
-                                    }`}
-                                  >
-                                    {it.inscricao.titulo_iniciativa}
-                                  </div>
-                                  <div className="mt-1 text-xs sm:text-sm font-medium text-slate-600">
-                                    {it.inscricao.nome_completo}{' '}
-                                    <span className="text-slate-300">•</span>{' '}
-                                    <span className="text-slate-600">{it.inscricao.lotacao}</span>
-                                  </div>
-                                  {it.criterio_desempate && it.criterio_desempate !== 'Sem empate' && (
-                                    <span className="inline-block mt-1.5 text-xs bg-amber-100 text-amber-900 px-2 py-0.5 rounded-none font-semibold border border-amber-300">
-                                      Desempate: {it.criterio_desempate}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="col-span-2 text-right font-mono tabular-nums">
-                                  <div className="text-base sm:text-lg font-extrabold text-slate-900">
-                                    {(it.nota_tecnica_100 * 0.8).toFixed(2)} pts
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-medium text-slate-500">
-                                    ({it.nota_tecnica_100.toFixed(2)}%)
-                                  </div>
-                                </div>
-
-                                <div className="col-span-2 text-right font-mono tabular-nums">
-                                  <div className="text-base sm:text-lg font-extrabold text-slate-900">
-                                    {(it.nota_popular_100 * 0.2).toFixed(2)} pts
-                                  </div>
-                                  <div className="mt-0.5 text-xs font-medium text-slate-500">
-                                    ({it.nota_popular_100.toFixed(2)}%)
-                                  </div>
-                                </div>
-
-                                <div className="col-span-2 text-right font-mono tabular-nums">
-                                  <span
-                                    className={`inline-block text-lg sm:text-2xl font-extrabold px-3 py-1 rounded-none border ${
-                                      isTop1
-                                        ? 'bg-[#760A25] text-white border-[#760A25] shadow-2xs'
-                                        : isTop3
-                                        ? 'bg-[#760A25]/10 text-[#760A25] border-[#760A25]/30'
-                                        : 'bg-slate-100 text-slate-800 border-slate-200'
-                                    }`}
-                                  >
-                                    {it.pontuacao_final.toFixed(2)}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </section>
-            )}
-          </main>
+          {/* Controles discretos do operador */}
+          <div className="flex items-center gap-1 text-white/45">
+            <button
+              type="button"
+              onClick={toggleResultado}
+              disabled={loading || top3.length === 0}
+              title={showResultado ? 'Ocultar resultado' : 'Exibir resultado oficial'}
+              aria-label={showResultado ? 'Ocultar resultado' : 'Exibir resultado oficial'}
+              className="p-2 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-30"
+            >
+              {showResultado ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              className="p-2 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+            </button>
+          </div>
         </div>
-      </div>
+        <div className="h-1 bg-amber-400" />
+      </header>
+
+      <main className="flex-1 flex flex-col px-[3vw] py-[3vh]">
+        {error && (
+          <Alert variant="destructive" className="mb-4 rounded-none border-red-300">
+            <AlertDescription className="text-base font-medium">{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {!selectedArea ? (
+          <div className="flex-1 flex items-center justify-center text-center">
+            <p className="text-3xl font-semibold text-slate-400">Selecione uma categoria</p>
+          </div>
+        ) : (
+          <>
+            <div className="mb-[2.5vh]">
+              <div className="text-base font-bold uppercase tracking-[0.25em] text-amber-600">
+                {showResultado ? 'Resultado oficial' : 'Finalistas'}
+              </div>
+              <h1 className="text-4xl xl:text-5xl font-extrabold text-[#760A25] leading-tight">
+                {labelPorArea[selectedArea]}
+              </h1>
+            </div>
+
+            {loading ? (
+              <div className="flex-1 flex items-center justify-center text-2xl font-medium text-slate-500">Carregando...</div>
+            ) : top3.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center text-2xl font-medium text-slate-500">
+                Nenhum finalista disponível.
+              </div>
+            ) : (
+              <>
+                <ol className="flex flex-col gap-[1.5vh]">
+                  {linhas.map((it, idx) => {
+                    const estilo = showResultado ? podio[idx] : null;
+                    return (
+                      <li
+                        key={it.inscricao.id}
+                        className={`flex items-center gap-[2.5vw] border border-black/10 px-[2vw] py-[1.2vh] animate-in fade-in duration-500 ${
+                          estilo ? estilo.row : 'bg-white border-l-[10px] border-l-[#760A25]/30'
+                        }`}
+                      >
+                        {estilo && (
+                          <div
+                            className={`shrink-0 w-[1.1ch] text-center font-black tabular-nums leading-[0.85] ${estilo.numeral} animate-in zoom-in-50 duration-700`}
+                            style={{ fontSize: estilo.size }}
+                            aria-label={estilo.label}
+                          >
+                            {idx + 1}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          {estilo && (
+                            <div className="text-lg font-bold uppercase tracking-[0.2em] text-slate-500">{estilo.label}</div>
+                          )}
+                          <div
+                            className={`font-bold leading-snug ${
+                              estilo && idx === 0 ? 'text-3xl xl:text-4xl text-slate-950' : 'text-2xl xl:text-3xl text-slate-900'
+                            }`}
+                          >
+                            {it.inscricao.titulo_iniciativa}
+                          </div>
+                          <div className="mt-1 text-lg xl:text-xl text-slate-700">
+                            <span className="font-semibold">{it.inscricao.nome_completo}</span>
+                            <span className="mx-2 text-slate-300">•</span>
+                            <span className="text-slate-600">{it.inscricao.lotacao}</span>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                {showResultado && (
+                  <table className="mt-[3vh] w-full border border-black/15 text-left animate-in fade-in duration-700">
+                    <thead>
+                      <tr className="bg-[#760A25] text-white text-sm xl:text-base uppercase tracking-wider">
+                        <th className="px-4 py-2.5 font-bold w-[8%]">Posição</th>
+                        <th className="px-4 py-2.5 font-bold">Iniciativa</th>
+                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Nota técnica (80%)</th>
+                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Nota popular (20%)</th>
+                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Pontuação final</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-black/10 text-lg xl:text-xl">
+                      {top3.map((it, idx) => (
+                        <tr key={it.inscricao.id} className={idx === 0 ? 'bg-amber-50' : 'bg-white'}>
+                          <td className="px-4 py-2.5 font-extrabold tabular-nums">{idx + 1}º</td>
+                          <td className="px-4 py-2.5">
+                            <span className="font-semibold">{it.inscricao.titulo_iniciativa}</span>
+                            {it.criterio_desempate && it.criterio_desempate !== 'Sem empate' && (
+                              <span className="ml-3 inline-block text-sm bg-amber-100 text-amber-900 px-2 py-0.5 font-semibold border border-amber-300 align-middle">
+                                Desempate: {it.criterio_desempate}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{fmt(it.nota_tecnica_100 * 0.8)}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                            {fmt(it.nota_popular_100 * 0.2)}
+                            <span className="ml-2 text-sm xl:text-base font-medium text-slate-500">
+                              ({(it.votos_populares ?? 0).toLocaleString('pt-BR')} {it.votos_populares === 1 ? 'voto' : 'votos'})
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">
+                            <span className={`font-extrabold ${idx === 0 ? 'text-[#760A25]' : 'text-slate-900'}`}>
+                              {fmt(it.pontuacao_final)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 };
 
 export default AdminPremiacao;
-
