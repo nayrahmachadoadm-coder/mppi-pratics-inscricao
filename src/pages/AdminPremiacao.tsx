@@ -382,8 +382,7 @@ const AdminPremiacao = () => {
                 Nenhum finalista disponível.
               </div>
             ) : (
-              <>
-                <ol className="flex flex-col gap-[1.5vh]">
+              <ol className="flex flex-col gap-[1.5vh]">
                   {linhas.map((it, idx) => {
                     const estilo = showResultado ? podio[idx] : null;
                     return (
@@ -402,9 +401,16 @@ const AdminPremiacao = () => {
                             {idx + 1}
                           </div>
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           {estilo && (
-                            <div className="text-lg font-bold uppercase tracking-[0.2em] text-slate-500">{estilo.label}</div>
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className="text-lg font-bold uppercase tracking-[0.2em] text-slate-500">{estilo.label}</span>
+                              {it.criterio_desempate && it.criterio_desempate !== 'Sem empate' && (
+                                <span className="inline-block text-sm bg-amber-100 text-amber-900 px-2 py-0.5 font-semibold border border-amber-300">
+                                  Desempate: {it.criterio_desempate}
+                                </span>
+                              )}
+                            </div>
                           )}
                           <div
                             className={`font-bold leading-snug ${
@@ -419,52 +425,45 @@ const AdminPremiacao = () => {
                             <span className="text-slate-600">{it.inscricao.lotacao}</span>
                           </div>
                         </div>
+                        {estilo && (
+                          <dl className="shrink-0 flex items-stretch divide-x divide-black/10 border-l border-black/10 pl-[1.5vw] text-right animate-in fade-in slide-in-from-right-4 duration-700">
+                            <div className="px-[1.2vw]">
+                              <dt className="text-xs xl:text-sm font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                                Nota técnica (80%)
+                              </dt>
+                              <dd className="text-2xl xl:text-3xl font-bold tabular-nums text-slate-900">
+                                {fmt(it.nota_tecnica_100 * 0.8)}
+                              </dd>
+                            </div>
+                            <div className="px-[1.2vw]">
+                              <dt className="text-xs xl:text-sm font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                                Nota popular (20%)
+                              </dt>
+                              <dd className="text-2xl xl:text-3xl font-bold tabular-nums text-slate-900">
+                                {fmt(it.nota_popular_100 * 0.2)}
+                              </dd>
+                              <dd className="text-sm xl:text-base font-medium text-slate-500 whitespace-nowrap">
+                                {(it.votos_populares ?? 0).toLocaleString('pt-BR')} {it.votos_populares === 1 ? 'voto' : 'votos'}
+                              </dd>
+                            </div>
+                            <div className="pl-[1.2vw]">
+                              <dt className="text-xs xl:text-sm font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+                                Pontuação final
+                              </dt>
+                              <dd
+                                className={`text-3xl xl:text-5xl font-black tabular-nums ${
+                                  idx === 0 ? 'text-[#760A25]' : 'text-slate-900'
+                                }`}
+                              >
+                                {fmt(it.pontuacao_final)}
+                              </dd>
+                            </div>
+                          </dl>
+                        )}
                       </li>
                     );
                   })}
                 </ol>
-
-                {showResultado && (
-                  <table className="mt-[3vh] w-full border border-black/15 text-left animate-in fade-in duration-700">
-                    <thead>
-                      <tr className="bg-[#760A25] text-white text-sm xl:text-base uppercase tracking-wider">
-                        <th className="px-4 py-2.5 font-bold w-[8%]">Posição</th>
-                        <th className="px-4 py-2.5 font-bold">Iniciativa</th>
-                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Nota técnica (80%)</th>
-                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Nota popular (20%)</th>
-                        <th className="px-4 py-2.5 font-bold text-right w-[15%]">Pontuação final</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-black/10 text-lg xl:text-xl">
-                      {top3.map((it, idx) => (
-                        <tr key={it.inscricao.id} className={idx === 0 ? 'bg-amber-50' : 'bg-white'}>
-                          <td className="px-4 py-2.5 font-extrabold tabular-nums">{idx + 1}º</td>
-                          <td className="px-4 py-2.5">
-                            <span className="font-semibold">{it.inscricao.titulo_iniciativa}</span>
-                            {it.criterio_desempate && it.criterio_desempate !== 'Sem empate' && (
-                              <span className="ml-3 inline-block text-sm bg-amber-100 text-amber-900 px-2 py-0.5 font-semibold border border-amber-300 align-middle">
-                                Desempate: {it.criterio_desempate}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right tabular-nums">{fmt(it.nota_tecnica_100 * 0.8)}</td>
-                          <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
-                            {fmt(it.nota_popular_100 * 0.2)}
-                            <span className="ml-2 text-sm xl:text-base font-medium text-slate-500">
-                              ({(it.votos_populares ?? 0).toLocaleString('pt-BR')} {it.votos_populares === 1 ? 'voto' : 'votos'})
-                            </span>
-                          </td>
-                          <td className="px-4 py-2.5 text-right tabular-nums">
-                            <span className={`font-extrabold ${idx === 0 ? 'text-[#760A25]' : 'text-slate-900'}`}>
-                              {fmt(it.pontuacao_final)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </>
             )}
           </>
         )}
